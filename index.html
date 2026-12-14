@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Customer & Transaction Desk - Sheet7 Sync</title>
+  <title>Customer & Transaction Desk</title>
   <style>
     * {
       box-sizing: border-box;
@@ -65,12 +65,6 @@
       background-color: #fee2e2;
       color: #991b1b;
       border-color: #fca5a5;
-    }
-
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
 
     button {
@@ -298,45 +292,6 @@
       color: #334155;
     }
 
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-card {
-      background: #ffffff;
-      border-radius: 8px;
-      width: 460px;
-      max-width: 92vw;
-      padding: 18px;
-      border: 1px solid #cbd5e1;
-    }
-
-    .modal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-weight: 700;
-    }
-
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
     @media (max-width: 900px) {
       body {
         overflow: auto;
@@ -357,15 +312,11 @@
 </head>
 <body>
 
-  <!-- Top Bar -->
+  <!-- Top Bar (Clean Staff View) -->
   <div class="topbar">
     <div class="topbar-left">
       <div class="topbar-title">Customer & Transaction Desk</div>
-      <span id="syncBadge" class="sync-badge">Sheet7 Ready</span>
-    </div>
-    <div class="topbar-actions">
-      <button id="openSetupBtn" type="button">Sheet Setup</button>
-      <button id="testSyncBtn" type="button">Test Sheet7</button>
+      <span id="syncBadge" class="sync-badge">Online</span>
     </div>
   </div>
 
@@ -523,7 +474,7 @@
         </div>
 
         <button type="submit" id="saveTxnBtn" class="btn-primary">
-          Save Entry to Sheet7
+          Save Entry
         </button>
       </form>
 
@@ -550,51 +501,18 @@
 
   </div>
 
-  <!-- Sheet Setup Modal -->
-  <div id="setupModal" class="modal-backdrop">
-    <div class="modal-card">
-      <div class="modal-header">
-        <span>Google Sheet7 Web App Configuration</span>
-        <button type="button" id="closeSetupBtn">X</button>
-      </div>
-      <div class="form-group">
-        <label>Target Spreadsheet ID</label>
-        <input type="text" value="1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98" readonly />
-      </div>
-      <div class="form-group">
-        <label>Target Sheet Name</label>
-        <input type="text" value="Sheet7" readonly />
-      </div>
-      <div class="form-group">
-        <label for="webAppUrlInput">Apps Script Web App URL</label>
-        <input
-          type="url"
-          id="webAppUrlInput"
-          placeholder="https://script.google.com/macros/s/.../exec"
-        />
-      </div>
-      <div class="modal-footer">
-        <button type="button" id="resetDefaultUrlBtn">Reset Default URL</button>
-        <button type="button" class="btn-primary" id="saveUrlBtn">Save & Test Sync</button>
-      </div>
-    </div>
-  </div>
-
   <script>
-    const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVG1t-ymfydhXDKTolm0tZrIGntujp7Hdgu39YYZ4TPhKUV8wFQpF5AqgHkcf9dCMT/exec";
-    const STORAGE_KEY_CUSTOMERS = "pos_sheet7_customers_v1";
-    const STORAGE_KEY_TXNS = "pos_sheet7_txns_v1";
-    const STORAGE_KEY_URL = "pos_sheet7_webapp_url_v1";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVG1t-ymfydhXDKTolm0tZrIGntujp7Hdgu39YYZ4TPhKUV8wFQpF5AqgHkcf9dCMT/exec";
+    const STORAGE_KEY_CUSTOMERS = "pos_staff_customers_v1";
+    const STORAGE_KEY_TXNS = "pos_staff_txns_v1";
 
     let customers = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOMERS) || "[]");
     let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY_TXNS) || "[]");
-    let webAppUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
 
     let selectedCustomer = null;
     let selectedAction = null;
     let editingExistingCustomer = false;
 
-    // DOM Elements
     const mobileInput = document.getElementById("mobileInput");
     const existingMembersBox = document.getElementById("existingMembersBox");
     const memberList = document.getElementById("memberList");
@@ -625,10 +543,7 @@
     const ledgerBody = document.getElementById("ledgerBody");
 
     const syncBadge = document.getElementById("syncBadge");
-    const setupModal = document.getElementById("setupModal");
-    const webAppUrlInput = document.getElementById("webAppUrlInput");
 
-    // Initialize today's date
     txnDateInput.value = new Date().toISOString().split("T")[0];
 
     function setSyncBadge(text, state = "ok") {
@@ -649,19 +564,18 @@
     }
 
     async function sendToSheet7(payload) {
-      const targetUrl = (webAppUrl || DEFAULT_WEB_APP_URL).trim();
-      setSyncBadge("Syncing to Sheet7...", "syncing");
+      setSyncBadge("Saving...", "syncing");
       try {
-        await fetch(targetUrl, {
+        await fetch(WEB_APP_URL, {
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        setSyncBadge("Synced to Sheet7", "ok");
+        setSyncBadge("Saved", "ok");
         return true;
       } catch (err) {
-        setSyncBadge("Sync Error", "error");
+        setSyncBadge("Check Connection", "error");
         return false;
       }
     }
@@ -761,7 +675,6 @@
       remarksInput.value = cust.remarks || "";
     }
 
-    // Mobile lookup handler
     mobileInput.addEventListener("input", () => {
       const cleaned = mobileInput.value.replace(/\D/g, "").slice(0, 10);
       mobileInput.value = cleaned;
@@ -820,7 +733,6 @@
       openCustomerFormForNew(mobileInput.value);
     });
 
-    // Save Customer Form
     customerForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const mobile = mobileInput.value.trim();
@@ -872,7 +784,6 @@
       });
     });
 
-    // Column 2 Action Buttons
     actionButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!selectedCustomer) return;
@@ -904,7 +815,6 @@
       });
     });
 
-    // Column 3 Transaction Form Submit
     transactionForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!selectedCustomer || !selectedAction) {
@@ -953,36 +863,6 @@
         paymentMode: txn.paymentMode,
         description: txn.description
       });
-    });
-
-    // Sheet Setup Modal Controls
-    document.getElementById("openSetupBtn").addEventListener("click", () => {
-      webAppUrlInput.value = webAppUrl;
-      setupModal.classList.add("open");
-    });
-
-    document.getElementById("closeSetupBtn").addEventListener("click", () => {
-      setupModal.classList.remove("open");
-    });
-
-    document.getElementById("resetDefaultUrlBtn").addEventListener("click", () => {
-      webAppUrl = DEFAULT_WEB_APP_URL;
-      webAppUrlInput.value = DEFAULT_WEB_APP_URL;
-      localStorage.setItem(STORAGE_KEY_URL, DEFAULT_WEB_APP_URL);
-      setSyncBadge("Default URL Set", "ok");
-    });
-
-    document.getElementById("saveUrlBtn").addEventListener("click", async () => {
-      const val = webAppUrlInput.value.trim();
-      if (!val) return;
-      webAppUrl = val;
-      localStorage.setItem(STORAGE_KEY_URL, webAppUrl);
-      setupModal.classList.remove("open");
-      await sendToSheet7({ action: "PING" });
-    });
-
-    document.getElementById("testSyncBtn").addEventListener("click", async () => {
-      await sendToSheet7({ action: "PING" });
     });
   </script>
 </body>
