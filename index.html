@@ -312,11 +312,14 @@
 </head>
 <body>
 
-  <!-- Top Bar (Clean Staff View) -->
+  <!-- Top Bar -->
   <div class="topbar">
     <div class="topbar-left">
-      <div class="topbar-title">Customer & Transaction Desk</div>
+      <div class="topbar-title">Customer &amp; Transaction Desk</div>
       <span id="syncBadge" class="sync-badge">Online</span>
+    </div>
+    <div>
+      <button type="button" id="restoreSheetBtn">Restore from Sheet7</button>
     </div>
   </div>
 
@@ -337,7 +340,7 @@
             placeholder="e.g. 9876543210"
             autocomplete="off"
           />
-          <div class="helper-text">Enter 10-digit number (6000000000 - 9999999999).</div>
+          <div class="helper-text">Searches existing records directly from Sheet7.</div>
         </div>
 
         <!-- Existing Customers for this Mobile -->
@@ -383,7 +386,7 @@
         </div>
 
         <button type="submit" class="btn-primary" style="width: 100%;">
-          Save & Activate Actions
+          Save &amp; Activate Actions
         </button>
       </form>
 
@@ -425,7 +428,7 @@
 
     <!-- COLUMN 3: Dynamic Action Form & Customer Ledger -->
     <div class="col" id="col3">
-      <div class="col-header">3. Action Form & Records</div>
+      <div class="col-header">3. Action Form &amp; Records</div>
 
       <div id="emptyActionPrompt" class="panel-box">
         <div style="font-size: 13px; color: #334155;">
@@ -480,9 +483,9 @@
 
       <div id="txnStatusMsg" class="status-msg"></div>
 
-      <!-- Recent Transactions for Active Customer -->
+      <!-- Transactions for Active Customer (Fetched from Sheet7) -->
       <div class="ledger-section" id="ledgerSection" style="display: none;">
-        <div class="col-header" style="margin-bottom: 6px;">Active Customer Transactions</div>
+        <div class="col-header" style="margin-bottom: 6px;">Customer Transactions (Sheet7)</div>
         <table>
           <thead>
             <tr>
@@ -503,11 +506,9 @@
 
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVG1t-ymfydhXDKTolm0tZrIGntujp7Hdgu39YYZ4TPhKUV8wFQpF5AqgHkcf9dCMT/exec";
-    const STORAGE_KEY_CUSTOMERS = "pos_staff_customers_v1";
-    const STORAGE_KEY_TXNS = "pos_staff_txns_v1";
 
-    let customers = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOMERS) || "[]");
-    let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY_TXNS) || "[]");
+    let customers = [];
+    let transactions = [];
 
     let selectedCustomer = null;
     let selectedAction = null;
@@ -543,6 +544,7 @@
     const ledgerBody = document.getElementById("ledgerBody");
 
     const syncBadge = document.getElementById("syncBadge");
+    const restoreSheetBtn = document.getElementById("restoreSheetBtn");
 
     txnDateInput.value = new Date().toISOString().split("T")[0];
 
@@ -558,9 +560,35 @@
       el.className = "status-msg show " + (isError ? "err" : "ok");
     }
 
-    function saveLocalData() {
-      localStorage.setItem(STORAGE_KEY_CUSTOMERS, JSON.stringify(customers));
-      localStorage.setItem(STORAGE_KEY_TXNS, JSON.stringify(transactions));
+    async function fetchFromSheet7(showFeedback = false) {
+      setSyncBadge("Loading Sheet7...", "syncing");
+      try {
+        const res = await fetch(`${WEB_APP_URL}?action=GET_DATA&t=${Date.now()}`);
+        const json = await res.json();
+        if (json && json.status === "success") {
+          customers = Array.isArray(json.customers) ? json.customers : [];
+          transactions = Array.isArray(json.transactions) ? json.transactions : [];
+          setSyncBadge("Sheet7 Synced", "ok");
+          if (showFeedback) {
+            showMsg(customerStatusMsg, `Restored ${customers.length} customers and ${transactions.length} transactions from Sheet7.`);
+          }
+          if (mobileInput.value.length === 10) {
+            runMobileLookup(mobileInput.value);
+          }
+          if (selectedCustomer) {
+            renderCustomerLedger();
+          }
+          return true;
+        }
+        setSyncBadge("Sync Warning", "error");
+        return false;
+      } catch (err) {
+        setSyncBadge("Offline / Check URL", "error");
+        if (showFeedback) {
+          showMsg(customerStatusMsg, "Unable to fetch records from Sheet7. Check Web App access.", true);
+        }
+        return false;
+      }
     }
 
     async function sendToSheet7(payload) {
@@ -572,17 +600,25 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        setSyncBadge("Saved", "ok");
+        setSyncBadge("Saved to Sheet7", "ok");
+        setTimeout(() => fetchFromSheet7(false), 1200);
         return true;
       } catch (err) {
-        setSyncBadge("Check Connection", "error");
+        setSyncBadge("Save Error", "error");
         return false;
       }
     }
 
     function generateCustomerId() {
-      const num = 1001 + customers.length;
-      return "CPC" + num;
+      let maxNum = 1000;
+      customers.forEach((c) => {
+        const match = String(c.customerId || "").match(/(\d+)$/);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return "CPC" + (maxNum + 1);
     }
 
     function generateTxnId(action) {
@@ -632,10 +668,13 @@
         ledgerSection.style.display = "none";
         return;
       }
-      const custTxns = transactions.filter((t) => t.customerId === selectedCustomer.customerId);
+      const custTxns = transactions.filter(
+        (t) => String(t.customerId) === String(selectedCustomer.customerId) ||
+               (String(t.mobile) === String(selectedCustomer.mobile) && String(t.customerName).toUpperCase() === String(selectedCustomer.name).toUpperCase())
+      );
       ledgerSection.style.display = "block";
       if (custTxns.length === 0) {
-        ledgerBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b;">No transactions yet for ${selectedCustomer.name}.</td></tr>`;
+        ledgerBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b;">No transactions found in Sheet7 for ${selectedCustomer.name}.</td></tr>`;
         return;
       }
       ledgerBody.innerHTML = custTxns
@@ -675,7 +714,43 @@
       remarksInput.value = cust.remarks || "";
     }
 
-    mobileInput.addEventListener("input", () => {
+    function runMobileLookup(cleaned) {
+      const matches = customers.filter((c) => String(c.mobile) === String(cleaned));
+
+      if (matches.length > 0) {
+        existingMembersBox.style.display = "block";
+        customerForm.style.display = "none";
+        memberList.innerHTML = "";
+
+        matches.forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "member-item";
+          if (selectedCustomer && selectedCustomer.customerId === m.customerId) {
+            div.classList.add("selected");
+          }
+          div.innerHTML = `
+            <div>
+              <strong>${m.name}</strong>
+              <div style="font-size:11px; opacity:0.8;">${m.customerId}${m.remarks ? " &bull; " + m.remarks : ""}</div>
+            </div>
+            <span>Select &rarr;</span>
+          `;
+          div.addEventListener("click", () => {
+            document.querySelectorAll(".member-item").forEach((el) => el.classList.remove("selected"));
+            div.classList.add("selected");
+            openCustomerFormForExisting(m);
+            setActiveCustomer(m);
+            showMsg(customerStatusMsg, `Selected ${m.name}. Choose an action in Column 2.`);
+          });
+          memberList.appendChild(div);
+        });
+      } else {
+        existingMembersBox.style.display = "none";
+        openCustomerFormForNew(cleaned);
+      }
+    }
+
+    mobileInput.addEventListener("input", async () => {
       const cleaned = mobileInput.value.replace(/\D/g, "").slice(0, 10);
       mobileInput.value = cleaned;
 
@@ -695,36 +770,8 @@
         return;
       }
 
-      const matches = customers.filter((c) => c.mobile === cleaned);
-
-      if (matches.length > 0) {
-        existingMembersBox.style.display = "block";
-        customerForm.style.display = "none";
-        memberList.innerHTML = "";
-
-        matches.forEach((m) => {
-          const div = document.createElement("div");
-          div.className = "member-item";
-          div.innerHTML = `
-            <div>
-              <strong>${m.name}</strong>
-              <div style="font-size:11px; opacity:0.8;">${m.customerId}${m.remarks ? " • " + m.remarks : ""}</div>
-            </div>
-            <span>Select &rarr;</span>
-          `;
-          div.addEventListener("click", () => {
-            document.querySelectorAll(".member-item").forEach((el) => el.classList.remove("selected"));
-            div.classList.add("selected");
-            openCustomerFormForExisting(m);
-            setActiveCustomer(m);
-            showMsg(customerStatusMsg, `Selected ${m.name}. Choose an action in Column 2.`);
-          });
-          memberList.appendChild(div);
-        });
-      } else {
-        existingMembersBox.style.display = "none";
-        openCustomerFormForNew(cleaned);
-      }
+      await fetchFromSheet7(false);
+      runMobileLookup(cleaned);
     });
 
     addNewOnSameNumberBtn.addEventListener("click", () => {
@@ -749,38 +796,32 @@
         return;
       }
 
-      if (editingExistingCustomer && selectedCustomer) {
-        selectedCustomer.name = name;
-        selectedCustomer.dob = dob;
-        selectedCustomer.remarks = remarks;
-        saveLocalData();
-        setActiveCustomer(selectedCustomer);
-        showMsg(customerStatusMsg, `Updated ${name} and activated actions.`);
-        return;
-      }
-
-      const newCust = {
-        customerId: generateCustomerId(),
+      const custObj = {
+        customerId: editingExistingCustomer && selectedCustomer ? selectedCustomer.customerId : generateCustomerId(),
         mobile,
         name,
         dob,
-        remarks,
-        createdAt: new Date().toISOString()
+        remarks
       };
 
-      customers.push(newCust);
-      saveLocalData();
-      setActiveCustomer(newCust);
-      showMsg(customerStatusMsg, `Saved ${name} (${newCust.customerId}). Actions are now active.`);
+      const existingIdx = customers.findIndex((c) => c.customerId === custObj.customerId);
+      if (existingIdx >= 0) {
+        customers[existingIdx] = custObj;
+      } else {
+        customers.push(custObj);
+      }
+
+      setActiveCustomer(custObj);
+      showMsg(customerStatusMsg, `Saved ${name} (${custObj.customerId}) to Sheet7.`);
 
       await sendToSheet7({
         recordType: "CUSTOMER",
-        customerId: newCust.customerId,
-        mobile: newCust.mobile,
-        name: newCust.name,
-        dob: newCust.dob,
+        customerId: custObj.customerId,
+        mobile: custObj.mobile,
+        name: custObj.name,
+        dob: custObj.dob,
         date: new Date().toISOString().split("T")[0],
-        remarks: newCust.remarks
+        remarks: custObj.remarks
       });
     });
 
@@ -842,7 +883,6 @@
       };
 
       transactions.push(txn);
-      saveLocalData();
       renderCustomerLedger();
 
       showMsg(txnStatusMsg, `Saved ${txn.actionType} (${txn.transactionId}) under ${selectedCustomer.name}.`);
@@ -864,6 +904,13 @@
         description: txn.description
       });
     });
+
+    restoreSheetBtn.addEventListener("click", () => {
+      fetchFromSheet7(true);
+    });
+
+    // Initial load from Sheet7 on page open
+    fetchFromSheet7(false);
   </script>
 </body>
 </html>
