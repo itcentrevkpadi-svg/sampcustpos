@@ -1,1571 +1,989 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Customer Desk & Multi-Member POS</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans Malayalam for crisp bilingual typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons CDN -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'Noto Sans Malayalam', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Custom scrollbar for sleek enterprise look */
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
-        .step-transition {
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        /* Strictly enforce horizontal 3-column layout side-by-side */
-        .three-col-horizontal-grid {
-            display: grid;
-            grid-template-columns: minmax(310px, 1fr) minmax(240px, 0.85fr) minmax(350px, 1.25fr);
-            gap: 1.25rem;
-            align-items: stretch;
-            min-width: 940px;
-        }
-    </style>
-</head>
-<body class="bg-slate-100 text-slate-800 h-screen overflow-hidden flex flex-col font-sans antialiased">
-
-    <!-- Top Navigation Bar -->
-    <header class="bg-white border-b border-slate-200 shrink-0 z-30 shadow-sm">
-        <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <!-- Brand Title -->
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <i data-lucide="layers" class="w-5 h-5"></i>
-                </div>
-                <div class="truncate">
-                    <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">Customer Desk & Multi-Member POS</h1>
-                    <p class="text-[11px] text-slate-500 truncate">Google Sheet Sync: <span class="font-mono font-semibold text-indigo-600">Sheet7</span></p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-                <!-- Google Sheet Sync Status Pill -->
-                <button type="button" onclick="openSheetSettingsModal()" id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100" title="Configure Google Sheet Backup">
-                    <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-                    <span id="syncStatusText">Sheet: Setup Required</span>
-                </button>
-
-                <!-- Manual Sync / Pull from Sheet Button -->
-                <button type="button" onclick="syncFromGoogleSheet(true)" id="manualSyncBtn" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition cursor-pointer" title="Fetch latest records from Sheet7">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                    <span class="hidden md:inline">Sync Now</span>
-                </button>
-
-                <!-- Quick Sample Numbers Hint -->
-                <div class="hidden xl:flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg text-xs text-slate-700">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
-                    <span>Demo:</span>
-                    <button type="button" onclick="fillDemoMobile('9847012345')" class="font-semibold underline hover:text-indigo-600 cursor-pointer">9847012345</button>
-                    <span>|</span>
-                    <button type="button" onclick="fillDemoMobile('9446098765')" class="font-semibold underline hover:text-indigo-600 cursor-pointer">9446098765</button>
-                </div>
-
-                <!-- Sheet Settings Button -->
-                <button type="button" onclick="openSheetSettingsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer" title="Google Sheet Settings & Apps Script">
-                    <i data-lucide="settings" class="w-3.5 h-3.5"></i>
-                    <span class="hidden sm:inline">Sheet Setup</span>
-                </button>
-
-                <!-- Reset Demo Data Button -->
-                <button type="button" onclick="openResetModal()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer" title="Reset Local Demo Data">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Toast Notification Container -->
-    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Main 3-Column Horizontal Workspace (Left -> Middle -> Right) -->
-    <main class="flex-1 w-full overflow-x-auto overflow-y-hidden p-4 sm:p-5 flex">
-        <div class="three-col-horizontal-grid w-full h-full">
-
-            <!-- =====================================================================
-                 COLUMN 1 (LEFT): CUSTOMER BASIC DETAILS & MULTI-CUSTOMER LOOKUP
-                 ===================================================================== -->
-            <section id="col1" class="bg-white rounded-2xl border-2 border-indigo-500 shadow-sm flex flex-col h-full overflow-hidden step-transition">
-                <!-- Column Header -->
-                <div class="px-5 py-4 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white flex items-center justify-between shrink-0">
-                    <div class="flex items-center gap-2.5">
-                        <span class="w-7 h-7 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center">1</span>
-                        <div>
-                            <h2 class="font-semibold text-base leading-tight">Customer Details</h2>
-                            <p class="text-[11px] text-indigo-100">കസ്റ്റമറുടെ വിവരങ്ങൾ നൽകുക</p>
-                        </div>
-                    </div>
-                    <span class="text-xs font-medium bg-white/15 px-2.5 py-1 rounded-full">Step 1</span>
-                </div>
-
-                <div class="p-5 flex-1 flex flex-col gap-5 overflow-y-auto">
-                    <!-- Mobile Number Search / Input -->
-                    <div>
-                        <label for="mobileInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                            Mobile Number <span class="text-slate-400 font-normal normal-case">(10-Digit Mobile)</span> <span class="text-rose-500">*</span>
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <i data-lucide="phone" class="w-4 h-4"></i>
-                            </div>
-                            <input 
-                                type="tel" 
-                                id="mobileInput" 
-                                maxlength="10"
-                                inputmode="numeric"
-                                pattern="[0-9]{10}"
-                                placeholder="Enter 10-digit mobile number..."
-                                class="w-full pl-10 pr-20 py-3 bg-slate-50 border border-slate-300 rounded-xl text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:bg-white transition"
-                            >
-                            <button 
-                                type="button" 
-                                id="clearMobileBtn"
-                                onclick="clearMobileSearch()"
-                                class="hidden absolute inset-y-0 right-2 my-auto h-8 px-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 bg-slate-200/70 hover:bg-slate-200 rounded-lg transition cursor-pointer">
-                                Clear
-                            </button>
-                        </div>
-                        <p id="mobileLookupHint" class="mt-1.5 text-xs text-slate-500 flex items-center gap-1">
-                            <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-500"></i>
-                            <span>10 അക്ക മൊബൈൽ നമ്പർ നൽകുക (നിലവിലുള്ളവരെ കാണാം).</span>
-                        </p>
-                    </div>
-
-                    <!-- Existing Customers List (Shown when mobile number matches existing records) -->
-                    <div id="existingCustomersPanel" class="hidden bg-amber-50/80 border border-amber-200 rounded-xl p-3.5 space-y-2.5">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                                <i data-lucide="users" class="w-4 h-4 text-amber-600"></i>
-                                Existing Members (<span id="existingCount">0</span>)
-                            </span>
-                            <span class="text-[11px] text-amber-700">Select or add new</span>
-                        </div>
-                        
-                        <!-- Dynamic List of Cards for Family/Multiple Customers -->
-                        <div id="existingCustomersList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
-
-                        <!-- Button to Add Another Person under the SAME Mobile Number -->
-                        <button 
-                            type="button" 
-                            id="addNewOnSameMobileBtn"
-                            onclick="prepareNewCustomerOnSameMobile()"
-                            class="w-full py-2.5 px-3 bg-white hover:bg-indigo-50 text-indigo-700 border border-dashed border-indigo-400 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs">
-                            <i data-lucide="user-plus" class="w-4 h-4"></i>
-                            <span>+ Add New Customer on this Number (പുതിയ ആളെ ചേർക്കുക)</span>
-                        </button>
-                    </div>
-
-                    <!-- Customer Basic Details Form -->
-                    <form id="customerForm" class="space-y-4 border-t border-slate-100 pt-4">
-                        <div class="flex items-center justify-between">
-                            <h3 id="formModeTitle" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                                <i data-lucide="user-check" class="w-4 h-4 text-indigo-600"></i>
-                                <span>New Customer Profile</span>
-                            </h3>
-                            <span id="customerStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                                Enter Details
-                            </span>
-                        </div>
-
-                        <input type="hidden" id="customerIdInput" value="">
-
-                        <!-- Full Name -->
-                        <div>
-                            <label for="customerNameInput" class="block text-xs font-medium text-slate-700 mb-1">
-                                Full Name <span class="text-slate-400">(പേര് - Auto Uppercase)</span> <span class="text-rose-500">*</span>
-                            </label>
-                            <input 
-                                type="text" 
-                                id="customerNameInput" 
-                                required
-                                placeholder="E.G., ARJUN NAIR / AARAV (CHILD)"
-                                class="uppercase-input uppercase w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-                            >
-                        </div>
-
-                        <!-- Date of Birth & Relation/Category -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label for="customerDobInput" class="block text-xs font-medium text-slate-700 mb-1">
-                                    Date of Birth <span class="text-slate-400">(ജനനത്തീയതി)</span>
-                                </label>
-                                <input 
-                                    type="date" 
-                                    id="customerDobInput"
-                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-                                >
-                            </div>
-                            <div>
-                                <label for="customerRelationInput" class="block text-xs font-medium text-slate-700 mb-1">
-                                    Member Type <span class="text-slate-400">(വിഭാഗം)</span>
-                                </label>
-                                <select 
-                                    id="customerRelationInput"
-                                    class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition"
-                                >
-                                    <option value="Primary / Self">Primary / Self (സ്വയം)</option>
-                                    <option value="Child / Student">Child / Student (കുട്ടി)</option>
-                                    <option value="Spouse">Spouse (പങ്കാളി)</option>
-                                    <option value="Parent">Parent (മാതാപിതാക്കൾ)</option>
-                                    <option value="Family Member">Family Member (കുടുംബാംഗം)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Address / Notes -->
-                        <div>
-                            <label for="customerNotesInput" class="block text-xs font-medium text-slate-700 mb-1">
-                                Address / Notes <span class="text-slate-400">(വിലാസം / കുറിപ്പ്)</span>
-                            </label>
-                            <textarea 
-                                id="customerNotesInput" 
-                                rows="2"
-                                placeholder="HOUSE NAME, PLACE, OR SERVICE NOTES..."
-                                class="uppercase-input uppercase w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition resize-none"
-                            ></textarea>
-                        </div>
-
-                        <!-- Save / Activate Customer Button -->
-                        <button 
-                            type="submit" 
-                            id="saveCustomerBtn"
-                            class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition cursor-pointer"
-                        >
-                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-                            <span id="saveCustomerBtnText">Save & Backup to Sheet7</span>
-                        </button>
-                    </form>
-                </div>
-            </section>
-
-            <!-- =====================================================================
-                 COLUMN 2 (MIDDLE): ACTION SELECTION PANEL
-                 ===================================================================== -->
-            <section id="col2" class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full overflow-hidden relative step-transition">
-                <!-- Column Header -->
-                <div id="col2Header" class="px-5 py-4 bg-slate-100 text-slate-500 border-b border-slate-200 flex items-center justify-between shrink-0 transition-colors">
-                    <div class="flex items-center gap-2.5">
-                        <span id="col2StepBadge" class="w-7 h-7 rounded-full bg-slate-300 text-white font-bold text-sm flex items-center justify-center">2</span>
-                        <div>
-                            <h2 class="font-semibold text-base leading-tight">Select Action</h2>
-                            <p class="text-[11px] opacity-80">ആക്ഷൻ തിരഞ്ഞെടുക്കുക</p>
-                        </div>
-                    </div>
-                    <i id="col2LockIcon" data-lucide="lock" class="w-4 h-4"></i>
-                </div>
-
-                <!-- Locked Overlay State -->
-                <div id="col2LockedOverlay" class="flex-1 flex flex-col items-center justify-center p-6 text-center bg-slate-50/70">
-                    <div class="w-14 h-14 rounded-2xl bg-slate-200/80 text-slate-400 flex items-center justify-center mb-3">
-                        <i data-lucide="user-plus" class="w-7 h-7"></i>
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-700">Customer Not Selected</h3>
-                    <p class="text-xs text-slate-500 mt-1 max-w-[220px] leading-relaxed">
-                        ആദ്യം ഇടതുവശത്തുള്ള കോളത്തിൽ കസ്റ്റമറുടെ വിവരങ്ങൾ സേവ് ചെയ്യുകയോ തിരഞ്ഞെടുക്കുകയോ ചെയ്യുക.
-                    </p>
-                </div>
-
-                <!-- Unlocked Active State -->
-                <div id="col2ActiveContent" class="hidden flex-1 flex flex-col p-4 gap-3.5 overflow-y-auto">
-                    <!-- Active Customer Banner -->
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Active Customer</span>
-                            <span id="activeCustomerRelationBadge" class="text-[11px] font-medium text-emerald-800">Self</span>
-                        </div>
-                        <p id="activeCustomerNameDisplay" class="text-base font-bold text-slate-900 truncate">—</p>
-                        <div class="flex items-center gap-3 mt-1 text-xs text-slate-600">
-                            <span class="flex items-center gap-1"><i data-lucide="phone" class="w-3 h-3 text-emerald-600"></i> <span id="activeCustomerMobileDisplay">—</span></span>
-                            <span id="activeCustomerDobDisplay" class="flex items-center gap-1 hidden"><i data-lucide="cake" class="w-3 h-3 text-emerald-600"></i> <span>—</span></span>
-                        </div>
-                    </div>
-
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mt-1">Choose Transaction Type</p>
-
-                    <!-- 4 Action Buttons -->
-                    <div class="grid grid-cols-1 gap-3 flex-1 content-start">
-                        <!-- 1. Sales -->
-                        <button type="button" data-action="sales" onclick="selectAction('sales')" class="action-btn group w-full p-4 rounded-xl border-2 border-slate-200 hover:border-blue-500 hover:bg-blue-50/50 text-left flex items-center justify-between transition cursor-pointer">
-                            <div class="flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center transition">
-                                    <i data-lucide="shopping-bag" class="w-5 h-5"></i>
-                                </div>
-                                <div>
-                                    <div class="font-bold text-sm text-slate-900">Sales</div>
-                                    <div class="text-xs text-slate-500">സെയിൽസ് / സർവീസ് ബിൽ</div>
-                                </div>
-                            </div>
-                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400 group-hover:text-blue-600 transition"></i>
-                        </button>
-
-                        <!-- 2. Purchase -->
-                        <button type="button" data-action="purchase" onclick="selectAction('purchase')" class="action-btn group w-full p-4 rounded-xl border-2 border-slate-200 hover:border-purple-500 hover:bg-purple-50/50 text-left flex items-center justify-between transition cursor-pointer">
-                            <div class="flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white flex items-center justify-center transition">
-                                    <i data-lucide="package-plus" class="w-5 h-5"></i>
-                                </div>
-                                <div>
-                                    <div class="font-bold text-sm text-slate-900">Purchase</div>
-                                    <div class="text-xs text-slate-500">പർച്ചേസ് എൻട്രി</div>
-                                </div>
-                            </div>
-                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400 group-hover:text-purple-600 transition"></i>
-                        </button>
-
-                        <!-- 3. Cash Payment -->
-                        <button type="button" data-action="payment" onclick="selectAction('payment')" class="action-btn group w-full p-4 rounded-xl border-2 border-slate-200 hover:border-rose-500 hover:bg-rose-50/50 text-left flex items-center justify-between transition cursor-pointer">
-                            <div class="flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center transition">
-                                    <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
-                                </div>
-                                <div>
-                                    <div class="font-bold text-sm text-slate-900">Cash Payment</div>
-                                    <div class="text-xs text-slate-500">ക്യാഷ് പേയ്മെന്റ് (നൽകുന്നത്)</div>
-                                </div>
-                            </div>
-                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400 group-hover:text-rose-600 transition"></i>
-                        </button>
-
-                        <!-- 4. Receipt -->
-                        <button type="button" data-action="receipt" onclick="selectAction('receipt')" class="action-btn group w-full p-4 rounded-xl border-2 border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left flex items-center justify-between transition cursor-pointer">
-                            <div class="flex items-center gap-3.5">
-                                <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center transition">
-                                    <i data-lucide="receipt" class="w-5 h-5"></i>
-                                </div>
-                                <div>
-                                    <div class="font-bold text-sm text-slate-900">Receipt</div>
-                                    <div class="text-xs text-slate-500">റെസീപ്റ്റ് (സ്വീകരിക്കുന്നത്)</div>
-                                </div>
-                            </div>
-                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-400 group-hover:text-emerald-600 transition"></i>
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- =====================================================================
-                 COLUMN 3 (RIGHT): DYNAMIC TRANSACTION FORM & CUSTOMER LEDGER
-                 ===================================================================== -->
-            <section id="col3" class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full overflow-hidden step-transition">
-                <!-- Column Header -->
-                <div id="col3Header" class="px-5 py-4 bg-slate-100 text-slate-500 border-b border-slate-200 flex items-center justify-between shrink-0 transition-colors">
-                    <div class="flex items-center gap-2.5">
-                        <span id="col3StepBadge" class="w-7 h-7 rounded-full bg-slate-300 text-white font-bold text-sm flex items-center justify-center">3</span>
-                        <div>
-                            <h2 id="col3Title" class="font-semibold text-base leading-tight">Transaction Form</h2>
-                            <p id="col3Subtitle" class="text-[11px] opacity-80">തിരഞ്ഞെടുത്ത ആക്ഷൻ ഫോം</p>
-                        </div>
-                    </div>
-                    <i id="col3LockIcon" data-lucide="lock" class="w-4 h-4"></i>
-                </div>
-
-                <!-- Placeholder State before selecting an Action -->
-                <div id="col3EmptyState" class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-slate-50/70">
-                    <div class="w-16 h-16 rounded-2xl bg-slate-200/80 text-slate-400 flex items-center justify-center mb-3">
-                        <i data-lucide="file-spreadsheet" class="w-8 h-8"></i>
-                    </div>
-                    <h3 class="text-sm font-bold text-slate-700">No Action Selected</h3>
-                    <p class="text-xs text-slate-500 mt-1 max-w-[260px] leading-relaxed">
-                        രണ്ടാമത്തെ കോളത്തിൽ നിന്നും Sales, Purchase, Cash Payment, അല്ലെങ്കിൽ Receipt ബട്ടൺ ക്ലിക്ക് ചെയ്യുക.
-                    </p>
-                </div>
-
-                <!-- Active Dynamic Form + Customer Transaction History -->
-                <div id="col3ActiveContent" class="hidden flex-1 flex flex-col justify-between p-5 gap-6 overflow-y-auto">
-                    <!-- Dynamic Action Form Container -->
-                    <div id="dynamicFormContainer"></div>
-
-                    <!-- Customer Specific Transaction History Ledger -->
-                    <div class="border-t border-slate-200 pt-4">
-                        <div class="flex items-center justify-between mb-3">
-                            <div>
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                    <i data-lucide="history" class="w-3.5 h-3.5 text-indigo-600"></i>
-                                    <span>Transactions for <span id="ledgerCustomerName" class="text-indigo-600">Customer</span></span>
-                                </h4>
-                            </div>
-                            <span id="ledgerCountBadge" class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0 records</span>
-                        </div>
-
-                        <div id="customerLedgerList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
-                            <!-- Rendered dynamically via JS -->
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-        </div>
-    </main>
-
-    <!-- Custom Confirmation Modal for Resetting Demo Data (Never uses window.confirm) -->
-    <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-200">
-            <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
-                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
-            </div>
-            <h3 class="text-lg font-bold text-slate-900">Reset Local Demo Data?</h3>
-            <p class="text-sm text-slate-600 mt-1">
-                This will restore default sample customers in your browser's local storage. Your Google Sheet data will remain untouched.
-            </p>
-            <div class="mt-6 flex items-center justify-end gap-2.5">
-                <button type="button" onclick="closeResetModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
-                    Cancel
-                </button>
-                <button type="button" onclick="confirmResetDemoData()" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition cursor-pointer">
-                    Yes, Reset Local Data
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Google Sheet Connection & Apps Script Setup Modal -->
-    <div id="sheetSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
-            <!-- Modal Header -->
-            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                        <i data-lucide="sheet" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="font-bold text-base">Google Sheet Backup Connection</h3>
-                        <p class="text-xs text-slate-400">Target: <span class="text-emerald-400 font-mono">Sheet7</span> • ID: <span class="font-mono text-slate-300">1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98</span></p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeSheetSettingsModal()" class="p-1.5 text-slate-400 hover:text-white rounded-lg transition cursor-pointer">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <!-- Modal Body -->
-            <div class="p-6 overflow-y-auto space-y-5 text-sm">
-                <!-- Web App URL Input -->
-                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-2.5">
-                    <label for="appsScriptUrlInput" class="block text-xs font-bold uppercase tracking-wider text-indigo-900">
-                        Google Apps Script Web App URL <span class="text-rose-600">*</span>
-                    </label>
-                    <div class="flex flex-col sm:flex-row gap-2">
-                        <input 
-                            type="url" 
-                            id="appsScriptUrlInput" 
-                            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-                            class="flex-1 px-3.5 py-2.5 bg-white border border-indigo-300 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                        >
-                        <button type="button" onclick="saveAppsScriptUrl()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-xs transition cursor-pointer shrink-0">
-                            Save & Test Sync
-                        </button>
-                    </div>
-                    <p class="text-[11px] text-slate-600">
-                        ഈ URL സേവ് ചെയ്തു കഴിഞ്ഞാൽ എല്ലാ Customer വിവരങ്ങളും Sales, Purchase, Payment, Receipt എൻട്രികളും നേരിട്ട് <strong>Sheet7</strong>-ലേക്ക് ബാക്കപ്പ് ആകും.
-                    </p>
-                </div>
-
-                <!-- Step-by-Step Instructions -->
-                <div class="space-y-2">
-                    <h4 class="font-bold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                        <i data-lucide="terminal" class="w-4 h-4 text-indigo-600"></i>
-                        <span>How to Connect Your Google Sheet (1-Minute Setup)</span>
-                    </h4>
-                    <ol class="list-decimal list-inside space-y-1.5 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                        <li>നിങ്ങളുടെ Google Sheet തുറക്കുക (<a href="https://docs.google.com/spreadsheets/d/1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98/edit" target="_blank" class="text-indigo-600 underline font-medium">Open Spreadsheet</a>).</li>
-                        <li>മുകളിലെ മെനുവിൽ <strong>Extensions &rarr; Apps Script</strong> ക്ലിക്ക് ചെയ്യുക.</li>
-                        <li>താഴെ നൽകിയിരിക്കുന്ന <strong>Code.gs</strong> കോഡ് കോപ്പി ചെയ്ത് അവിടെ പേസ്റ്റ് ചെയ്ത് Save (Ctrl+S) ചെയ്യുക.</li>
-                        <li>വലതുവശത്ത് മുകളിലുള്ള <strong>Deploy &rarr; New deployment</strong> ക്ലിക്ക് ചെയ്യുക.</li>
-                        <li>Type ആയി <strong>Web app</strong> തിരഞ്ഞെടുക്കുക. <em>Execute as:</em> <strong>Me</strong>, <em>Who has access:</em> <strong>Anyone</strong> എന്ന് നൽകി <strong>Deploy</strong> അമർത്തുക.</li>
-                        <li>ലഭിക്കുന്ന <strong>Web app URL</strong> കോപ്പി ചെയ്ത് മുകളിലെ ബോക്സിൽ പേസ്റ്റ് ചെയ്ത് <strong>Save &amp; Test Sync</strong> ക്ലിക്ക് ചെയ്യുക.</li>
-                    </ol>
-                </div>
-
-                <!-- Copyable Google Apps Script Code -->
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-slate-700">Google Apps Script (<code class="text-indigo-600">Code.gs</code>)</span>
-                        <button type="button" onclick="copyAppsScriptCode()" class="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium rounded-lg transition cursor-pointer">
-                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                            <span id="copyCodeBtnText">Copy Script Code</span>
-                        </button>
-                    </div>
-                    <pre id="appsScriptCodeBlock" class="bg-slate-900 text-emerald-300 p-4 rounded-xl text-[11px] font-mono overflow-x-auto leading-relaxed select-all">const SPREADSHEET_ID = "1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98";
-const SHEET_NAME = "Sheet7";
-
-function getTargetSheet() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-  }
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow([
-      "Timestamp", "Record Type", "Record ID", "Mobile Number",
-      "Customer ID", "Customer Name", "DOB", "Member Type",
-      "Transaction Type", "Date", "Title / Particulars", "Amount",
-      "Meta / Mode", "Notes / Address"
-    ]);
-    sheet.getRange(1, 1, 1, 14).setFontWeight("bold").setBackground("#e2e8f0");
-  }
-  return sheet;
-}
-
-function doPost(e) {
-  try {
-    const sheet = getTargetSheet();
-    const payload = JSON.parse(e.postData.contents);
-    const data = payload.data || {};
-    const now = new Date();
-
-    if (payload.recordType === "CUSTOMER") {
-      sheet.appendRow([
-        now, "CUSTOMER", data.id || "", "'" + (data.mobile || ""),
-        data.id || "", data.name || "", data.dob || "", data.relation || "",
-        "", "", "", "", "", data.notes || ""
-      ]);
-    } else if (payload.recordType === "TRANSACTION") {
-      sheet.appendRow([
-        now, "TRANSACTION", data.id || "", "'" + (data.mobile || ""),
-        data.customerId || "", data.customerName || "", "", "",
-        (data.type || "").toUpperCase(), data.date || "", data.title || "",
-        data.amount || 0, data.meta || "", data.notes || ""
-      ]);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer & Transaction Desk - Sheet7 Sync</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ status: "success" }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
-function doGet(e) {
-  try {
-    const sheet = getTargetSheet();
-    const rows = sheet.getDataRange().getValues();
-    const customersMap = {};
-    const transactions = [];
+    /* Top Header Bar */
+    .topbar {
+      background-color: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
 
-    for (let i = 1; i &lt; rows.length; i++) {
-      const r = rows[i];
-      const recType = String(r[1] || "").trim();
-      const mobile = String(r[3] || "").replace(/^'/, "").trim();
-      if (recType === "CUSTOMER" && r[4]) {
-        customersMap[r[4]] = {
-          id: String(r[4]),
-          mobile: mobile,
-          name: String(r[5] || ""),
-          dob: r[6] ? Utilities.formatDate(new Date(r[6]), Session.getScriptTimeZone(), "yyyy-MM-dd") : "",
-          relation: String(r[7] || "Primary / Self"),
-          notes: String(r[13] || "")
-        };
-      } else if (recType === "TRANSACTION" && r[2]) {
-        transactions.push({
-          id: String(r[2]),
-          mobile: mobile,
-          customerId: String(r[4] || ""),
-          customerName: String(r[5] || ""),
-          type: String(r[8] || "sales").toLowerCase(),
-          date: r[9] ? Utilities.formatDate(new Date(r[9]), Session.getScriptTimeZone(), "yyyy-MM-dd") : "",
-          title: String(r[10] || ""),
-          amount: Number(r[11] || 0),
-          meta: String(r[12] || ""),
-          notes: String(r[13] || "")
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .sync-badge {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background-color: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+      font-weight: 600;
+    }
+
+    .sync-badge.syncing {
+      background-color: #fef9c3;
+      color: #854d0e;
+      border-color: #fde047;
+    }
+
+    .sync-badge.error {
+      background-color: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #0f172a;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: #e2e8f0;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.btn-primary {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    button.btn-primary:hover:not(:disabled) {
+      background-color: #1e293b;
+    }
+
+    button.btn-action {
+      width: 100%;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: #ffffff;
+    }
+
+    button.btn-action.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    /* 3-Column Horizontal Layout */
+    .main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 230px 1fr;
+      height: calc(100vh - 52px);
+      overflow: hidden;
+    }
+
+    .col {
+      border-right: 1px solid #cbd5e1;
+      padding: 16px;
+      overflow-y: auto;
+      background-color: #ffffff;
+    }
+
+    .col:last-child {
+      border-right: none;
+    }
+
+    .col-header {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #475569;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .panel-box {
+      background-color: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .form-group {
+      margin-bottom: 11px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #0f172a;
+    }
+
+    .uppercase-input {
+      text-transform: uppercase;
+    }
+
+    .member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .member-item {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .member-item:hover {
+      background-color: #e2e8f0;
+    }
+
+    .member-item.selected {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .active-customer-card {
+      background-color: #f1f5f9;
+      border: 1px solid #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .active-customer-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .active-customer-meta {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 3px;
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .helper-text {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 6px;
+    }
+
+    .status-msg {
+      font-size: 12px;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .status-msg.show {
+      display: block;
+    }
+
+    .status-msg.ok {
+      background-color: #dcfce7;
+      color: #166534;
+    }
+
+    .status-msg.err {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* Ledger Table */
+    .ledger-section {
+      margin-top: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 7px 8px;
+      text-align: left;
+    }
+
+    th {
+      background-color: #f1f5f9;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border-radius: 8px;
+      width: 460px;
+      max-width: 92vw;
+      padding: 18px;
+      border: 1px solid #cbd5e1;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        overflow: auto;
+        height: auto;
+      }
+      .main-grid {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow: visible;
+      }
+      .col {
+        border-right: none;
+        border-bottom: 1px solid #cbd5e1;
+        overflow: visible;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Customer & Transaction Desk</div>
+      <span id="syncBadge" class="sync-badge">Sheet7 Ready</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="openSetupBtn" type="button">Sheet Setup</button>
+      <button id="testSyncBtn" type="button">Test Sheet7</button>
+    </div>
+  </div>
+
+  <!-- 3 Columns (Left to Right) -->
+  <div class="main-grid">
+
+    <!-- COLUMN 1: Customer Basic Details & Multi-Member Lookup -->
+    <div class="col" id="col1">
+      <div class="col-header">1. Customer Details</div>
+
+      <div class="panel-box">
+        <div class="form-group">
+          <label for="mobileInput">Mobile Number (10 digits)</label>
+          <input
+            type="tel"
+            id="mobileInput"
+            maxlength="10"
+            placeholder="e.g. 9876543210"
+            autocomplete="off"
+          />
+          <div class="helper-text">Enter 10-digit number (6000000000 - 9999999999).</div>
+        </div>
+
+        <!-- Existing Customers for this Mobile -->
+        <div id="existingMembersBox" style="display: none;">
+          <label>Existing Customers on this Number:</label>
+          <div id="memberList" class="member-list"></div>
+          <button type="button" id="addNewOnSameNumberBtn" style="width: 100%; margin-bottom: 6px;">
+            + Add New Customer on this Number
+          </button>
+        </div>
+      </div>
+
+      <!-- Customer Form (New or Selected Existing) -->
+      <form id="customerForm" class="panel-box" style="display: none;">
+        <div id="customerFormModeLabel" style="font-size: 12px; font-weight: 700; margin-bottom: 8px; color: #0f172a;">
+          NEW CUSTOMER FORM
+        </div>
+
+        <div class="form-group">
+          <label for="customerNameInput">Customer Name</label>
+          <input
+            type="text"
+            id="customerNameInput"
+            class="uppercase-input"
+            placeholder="FULL NAME"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="dobInput">Date of Birth</label>
+          <input type="date" id="dobInput" />
+        </div>
+
+        <div class="form-group">
+          <label for="remarksInput">Relation / Notes (Optional)</label>
+          <input
+            type="text"
+            id="remarksInput"
+            class="uppercase-input"
+            placeholder="E.G. CHILD / PARENT / SERVICE NOTE"
+          />
+        </div>
+
+        <button type="submit" class="btn-primary" style="width: 100%;">
+          Save & Activate Actions
+        </button>
+      </form>
+
+      <div id="customerStatusMsg" class="status-msg"></div>
+
+      <!-- Active Selected Customer Summary -->
+      <div id="activeCustomerCard" class="active-customer-card" style="display: none;">
+        <div style="font-size: 11px; font-weight: 700; color: #475569;">ACTIVE CUSTOMER</div>
+        <div id="activeCustomerName" class="active-customer-name">-</div>
+        <div id="activeCustomerMeta" class="active-customer-meta">-</div>
+      </div>
+    </div>
+
+    <!-- COLUMN 2: Actions -->
+    <div class="col" id="col2">
+      <div class="col-header">2. Actions</div>
+      <div class="action-stack" id="actionButtonsContainer">
+        <button type="button" class="btn-action" data-action="SALES" disabled>
+          <span>Sales</span>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="btn-action" data-action="PURCHASE" disabled>
+          <span>Purchase</span>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="btn-action" data-action="CASH_PAYMENT" disabled>
+          <span>Cash Payment</span>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="btn-action" data-action="RECEIPT" disabled>
+          <span>Receipt</span>
+          <span>&rarr;</span>
+        </button>
+      </div>
+      <div id="actionLockNote" class="helper-text">
+        Select or save a customer in Column 1 to enable actions.
+      </div>
+    </div>
+
+    <!-- COLUMN 3: Dynamic Action Form & Customer Ledger -->
+    <div class="col" id="col3">
+      <div class="col-header">3. Action Form & Records</div>
+
+      <div id="emptyActionPrompt" class="panel-box">
+        <div style="font-size: 13px; color: #334155;">
+          Choose a customer in <strong>Column 1</strong> and click an action (<strong>Sales</strong>, <strong>Purchase</strong>, <strong>Cash Payment</strong>, or <strong>Receipt</strong>) in <strong>Column 2</strong> to open its form here.
+        </div>
+      </div>
+
+      <form id="transactionForm" class="panel-box" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h3 id="txnFormTitle" style="font-size: 15px; font-weight: 700;">Transaction Form</h3>
+          <span id="txnCustomerBadge" style="font-size: 12px; font-weight: 700; background: #ffffff; padding: 4px 8px; border-radius: 5px; border: 1px solid #cbd5e1;">
+            Customer: -
+          </span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label for="txnDateInput">Date</label>
+            <input type="date" id="txnDateInput" required />
+          </div>
+
+          <div class="form-group">
+            <label for="txnAmountInput">Amount</label>
+            <input type="number" id="txnAmountInput" step="0.01" min="0.01" placeholder="0.00" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="txnModeInput">Payment / Mode</label>
+          <select id="txnModeInput">
+            <option value="CASH">CASH</option>
+            <option value="UPI">UPI</option>
+            <option value="BANK TRANSFER">BANK TRANSFER</option>
+            <option value="CREDIT / DUE">CREDIT / DUE</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="txnDescInput">Item / Service / Description</label>
+          <input
+            type="text"
+            id="txnDescInput"
+            class="uppercase-input"
+            placeholder="ENTER DETAILS"
+          />
+        </div>
+
+        <button type="submit" id="saveTxnBtn" class="btn-primary">
+          Save Entry to Sheet7
+        </button>
+      </form>
+
+      <div id="txnStatusMsg" class="status-msg"></div>
+
+      <!-- Recent Transactions for Active Customer -->
+      <div class="ledger-section" id="ledgerSection" style="display: none;">
+        <div class="col-header" style="margin-bottom: 6px;">Active Customer Transactions</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Txn ID</th>
+              <th>Action</th>
+              <th>Date</th>
+              <th>Mode</th>
+              <th>Amount</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Sheet Setup Modal -->
+  <div id="setupModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>Google Sheet7 Web App Configuration</span>
+        <button type="button" id="closeSetupBtn">X</button>
+      </div>
+      <div class="form-group">
+        <label>Target Spreadsheet ID</label>
+        <input type="text" value="1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98" readonly />
+      </div>
+      <div class="form-group">
+        <label>Target Sheet Name</label>
+        <input type="text" value="Sheet7" readonly />
+      </div>
+      <div class="form-group">
+        <label for="webAppUrlInput">Apps Script Web App URL</label>
+        <input
+          type="url"
+          id="webAppUrlInput"
+          placeholder="https://script.google.com/macros/s/.../exec"
+        />
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="resetDefaultUrlBtn">Reset Default URL</button>
+        <button type="button" class="btn-primary" id="saveUrlBtn">Save & Test Sync</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyVG1t-ymfydhXDKTolm0tZrIGntujp7Hdgu39YYZ4TPhKUV8wFQpF5AqgHkcf9dCMT/exec";
+    const STORAGE_KEY_CUSTOMERS = "pos_sheet7_customers_v1";
+    const STORAGE_KEY_TXNS = "pos_sheet7_txns_v1";
+    const STORAGE_KEY_URL = "pos_sheet7_webapp_url_v1";
+
+    let customers = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOMERS) || "[]");
+    let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY_TXNS) || "[]");
+    let webAppUrl = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_WEB_APP_URL;
+
+    let selectedCustomer = null;
+    let selectedAction = null;
+    let editingExistingCustomer = false;
+
+    // DOM Elements
+    const mobileInput = document.getElementById("mobileInput");
+    const existingMembersBox = document.getElementById("existingMembersBox");
+    const memberList = document.getElementById("memberList");
+    const addNewOnSameNumberBtn = document.getElementById("addNewOnSameNumberBtn");
+    const customerForm = document.getElementById("customerForm");
+    const customerFormModeLabel = document.getElementById("customerFormModeLabel");
+    const customerNameInput = document.getElementById("customerNameInput");
+    const dobInput = document.getElementById("dobInput");
+    const remarksInput = document.getElementById("remarksInput");
+    const customerStatusMsg = document.getElementById("customerStatusMsg");
+    const activeCustomerCard = document.getElementById("activeCustomerCard");
+    const activeCustomerName = document.getElementById("activeCustomerName");
+    const activeCustomerMeta = document.getElementById("activeCustomerMeta");
+
+    const actionButtons = document.querySelectorAll(".btn-action");
+    const actionLockNote = document.getElementById("actionLockNote");
+
+    const emptyActionPrompt = document.getElementById("emptyActionPrompt");
+    const transactionForm = document.getElementById("transactionForm");
+    const txnFormTitle = document.getElementById("txnFormTitle");
+    const txnCustomerBadge = document.getElementById("txnCustomerBadge");
+    const txnDateInput = document.getElementById("txnDateInput");
+    const txnAmountInput = document.getElementById("txnAmountInput");
+    const txnModeInput = document.getElementById("txnModeInput");
+    const txnDescInput = document.getElementById("txnDescInput");
+    const txnStatusMsg = document.getElementById("txnStatusMsg");
+    const ledgerSection = document.getElementById("ledgerSection");
+    const ledgerBody = document.getElementById("ledgerBody");
+
+    const syncBadge = document.getElementById("syncBadge");
+    const setupModal = document.getElementById("setupModal");
+    const webAppUrlInput = document.getElementById("webAppUrlInput");
+
+    // Initialize today's date
+    txnDateInput.value = new Date().toISOString().split("T")[0];
+
+    function setSyncBadge(text, state = "ok") {
+      syncBadge.textContent = text;
+      syncBadge.className = "sync-badge";
+      if (state === "syncing") syncBadge.classList.add("syncing");
+      if (state === "error") syncBadge.classList.add("error");
+    }
+
+    function showMsg(el, text, isError = false) {
+      el.textContent = text;
+      el.className = "status-msg show " + (isError ? "err" : "ok");
+    }
+
+    function saveLocalData() {
+      localStorage.setItem(STORAGE_KEY_CUSTOMERS, JSON.stringify(customers));
+      localStorage.setItem(STORAGE_KEY_TXNS, JSON.stringify(transactions));
+    }
+
+    async function sendToSheet7(payload) {
+      const targetUrl = (webAppUrl || DEFAULT_WEB_APP_URL).trim();
+      setSyncBadge("Syncing to Sheet7...", "syncing");
+      try {
+        await fetch(targetUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
         });
+        setSyncBadge("Synced to Sheet7", "ok");
+        return true;
+      } catch (err) {
+        setSyncBadge("Sync Error", "error");
+        return false;
       }
     }
 
-    return ContentService.createTextOutput(JSON.stringify({
-      status: "success",
-      customers: Object.values(customersMap).reverse(),
-      transactions: transactions.reverse()
-    })).setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-}</pre>
-                </div>
+    function generateCustomerId() {
+      const num = 1001 + customers.length;
+      return "CPC" + num;
+    }
+
+    function generateTxnId(action) {
+      const prefixMap = {
+        SALES: "SLS",
+        PURCHASE: "PUR",
+        CASH_PAYMENT: "PAY",
+        RECEIPT: "RCP"
+      };
+      const prefix = prefixMap[action] || "TXN";
+      return prefix + "-" + Date.now().toString().slice(-6);
+    }
+
+    function setActionsEnabled(enabled) {
+      actionButtons.forEach((btn) => {
+        btn.disabled = !enabled;
+        if (!enabled) btn.classList.remove("active");
+      });
+      actionLockNote.textContent = enabled
+        ? "Customer active. Select an action button above."
+        : "Select or save a customer in Column 1 to enable actions.";
+    }
+
+    function setActiveCustomer(cust) {
+      selectedCustomer = cust;
+      selectedAction = null;
+      transactionForm.style.display = "none";
+      emptyActionPrompt.style.display = "block";
+
+      if (!cust) {
+        activeCustomerCard.style.display = "none";
+        ledgerSection.style.display = "none";
+        setActionsEnabled(false);
+        return;
+      }
+
+      activeCustomerCard.style.display = "block";
+      activeCustomerName.textContent = `${cust.name} (${cust.customerId})`;
+      activeCustomerMeta.textContent = `Mobile: ${cust.mobile} | DOB: ${cust.dob || "-"} ${cust.remarks ? "| " + cust.remarks : ""}`;
+
+      setActionsEnabled(true);
+      renderCustomerLedger();
+    }
+
+    function renderCustomerLedger() {
+      if (!selectedCustomer) {
+        ledgerSection.style.display = "none";
+        return;
+      }
+      const custTxns = transactions.filter((t) => t.customerId === selectedCustomer.customerId);
+      ledgerSection.style.display = "block";
+      if (custTxns.length === 0) {
+        ledgerBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b;">No transactions yet for ${selectedCustomer.name}.</td></tr>`;
+        return;
+      }
+      ledgerBody.innerHTML = custTxns
+        .slice()
+        .reverse()
+        .map(
+          (t) => `
+          <tr>
+            <td>${t.transactionId}</td>
+            <td><strong>${t.actionType}</strong></td>
+            <td>${t.date}</td>
+            <td>${t.paymentMode}</td>
+            <td>${Number(t.amount).toFixed(2)}</td>
+            <td>${t.description || "-"}</td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+
+    function openCustomerFormForNew(mobile) {
+      editingExistingCustomer = false;
+      customerForm.style.display = "block";
+      customerFormModeLabel.textContent = "NEW CUSTOMER FORM (MOBILE: " + mobile + ")";
+      customerNameInput.value = "";
+      dobInput.value = "";
+      remarksInput.value = "";
+      customerNameInput.focus();
+    }
+
+    function openCustomerFormForExisting(cust) {
+      editingExistingCustomer = true;
+      customerForm.style.display = "block";
+      customerFormModeLabel.textContent = "SELECTED CUSTOMER (" + cust.customerId + ")";
+      customerNameInput.value = cust.name;
+      dobInput.value = cust.dob || "";
+      remarksInput.value = cust.remarks || "";
+    }
+
+    // Mobile lookup handler
+    mobileInput.addEventListener("input", () => {
+      const cleaned = mobileInput.value.replace(/\D/g, "").slice(0, 10);
+      mobileInput.value = cleaned;
+
+      setActiveCustomer(null);
+      customerStatusMsg.className = "status-msg";
+
+      if (cleaned.length < 10) {
+        existingMembersBox.style.display = "none";
+        customerForm.style.display = "none";
+        return;
+      }
+
+      if (!/^[6-9]\d{9}$/.test(cleaned)) {
+        showMsg(customerStatusMsg, "Mobile number must start with 6, 7, 8, or 9.", true);
+        existingMembersBox.style.display = "none";
+        customerForm.style.display = "none";
+        return;
+      }
+
+      const matches = customers.filter((c) => c.mobile === cleaned);
+
+      if (matches.length > 0) {
+        existingMembersBox.style.display = "block";
+        customerForm.style.display = "none";
+        memberList.innerHTML = "";
+
+        matches.forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "member-item";
+          div.innerHTML = `
+            <div>
+              <strong>${m.name}</strong>
+              <div style="font-size:11px; opacity:0.8;">${m.customerId}${m.remarks ? " • " + m.remarks : ""}</div>
             </div>
-
-            <!-- Modal Footer -->
-            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-                <button type="button" onclick="disconnectAppsScriptUrl()" class="text-xs font-medium text-rose-600 hover:underline cursor-pointer">
-                    Disconnect URL
-                </button>
-                <button type="button" onclick="closeSheetSettingsModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-200 hover:bg-slate-300 rounded-xl transition cursor-pointer">
-                    Close
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        // =========================================================================
-        // STATE & STORAGE MANAGEMENT + GOOGLE SHEET SYNC CONFIG
-        // =========================================================================
-        const GOOGLE_SHEET_CONFIG = {
-            SPREADSHEET_ID: '1YU0GQ26bEWAXfZFhXJIwjwZ19AhgCq6kewEI3iM1t98',
-            SHEET_NAME: 'Sheet7'
-        };
-
-        const STORAGE_KEYS = {
-            CUSTOMERS: 'pos_multi_customers_v1',
-            TRANSACTIONS: 'pos_multi_transactions_v1',
-            SCRIPT_URL: 'pos_google_apps_script_url_v1'
-        };
-
-        let customers = [];
-        let transactions = [];
-        let activeCustomer = null;
-        let currentAction = null;
-        let appsScriptUrl = '';
-            document.getElementById('mobileInput').value = found.mobile;
-            document.getElementById('customerIdInput').value = found.id;
-            document.getElementById('customerNameInput').value = found.name;
-            document.getElementById('customerDobInput').value = found.dob || '';
-            document.getElementById('customerRelationInput').value = found.relation || 'Primary / Self';
-            document.getElementById('customerNotesInput').value = found.notes || '';
-
-            // Update Form Mode UI
-            document.getElementById('formModeTitle').innerHTML = `
-                <i data-lucide="user-check" class="w-4 h-4 text-emerald-600"></i>
-                <span>Selected Customer Profile</span>
-            `;
-            const badge = document.getElementById('customerStatusBadge');
-            badge.textContent = 'Existing Active';
-            badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
-
-            document.getElementById('saveCustomerBtnText').textContent = 'Update Customer Details';
-
-            // Refresh existing list highlight
-            document.getElementById('mobileInput').dispatchEvent(new Event('input'));
-
-            // Activate Column 2
-            activateColumn2(found);
-            showToast(`Selected ${found.name}`, 'success');
-        }
-
-        function prepareNewCustomerOnSameMobile() {
-            const currentMobile = document.getElementById('mobileInput').value.trim();
-            activeCustomer = null;
-
-            resetCustomerFormFields();
-            document.getElementById('mobileInput').value = currentMobile;
-            document.getElementById('customerRelationInput').value = 'Child / Student';
-
-            document.getElementById('formModeTitle').innerHTML = `
-                <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i>
-                <span>Add New Member on ${escapeHtml(currentMobile)}</span>
-            `;
-            const badge = document.getElementById('customerStatusBadge');
-            badge.textContent = 'New Member';
-            badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
-
-            document.getElementById('saveCustomerBtnText').textContent = 'Save New Member & Continue';
-
-            // Re-render list to clear active highlight
-            document.getElementById('mobileInput').dispatchEvent(new Event('input'));
-            deactivateColumn2And3();
-
-            document.getElementById('customerNameInput').focus();
-            lucide.createIcons();
-            showToast('Enter details for the new person on this mobile number', 'info');
-        }
-
-        function resetCustomerFormFields() {
-            document.getElementById('customerIdInput').value = '';
-            document.getElementById('customerNameInput').value = '';
-            document.getElementById('customerDobInput').value = '';
-            document.getElementById('customerRelationInput').value = 'Primary / Self';
-            document.getElementById('customerNotesInput').value = '';
-
-            document.getElementById('formModeTitle').innerHTML = `
-                <i data-lucide="user-plus" class="w-4 h-4 text-indigo-600"></i>
-                <span>New Customer Profile</span>
-            `;
-            const badge = document.getElementById('customerStatusBadge');
-            badge.textContent = 'Enter Details';
-            badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
-            document.getElementById('saveCustomerBtnText').textContent = 'Save & Activate Customer';
-        }
-
-        function handleSaveCustomer(e) {
-            e.preventDefault();
-
-            const mobile = document.getElementById('mobileInput').value.trim();
-            const existingId = document.getElementById('customerIdInput').value.trim();
-            const name = document.getElementById('customerNameInput').value.trim();
-            const dob = document.getElementById('customerDobInput').value;
-            const relation = document.getElementById('customerRelationInput').value;
-            const notes = document.getElementById('customerNotesInput').value.trim();
-
-            if (!mobile || mobile.length < 5) {
-                showToast('Please enter a valid mobile number first.', 'error');
-                document.getElementById('mobileInput').focus();
-                return;
-            }
-            if (!name) {
-                showToast('Please enter the customer name.', 'error');
-                document.getElementById('customerNameInput').focus();
-                return;
-            }
-
-            let savedCustomer;
-
-            if (existingId) {
-                // Update existing customer
-                const index = customers.findIndex(c => c.id === existingId);
-                if (index !== -1) {
-                    customers[index] = {
-                        ...customers[index],
-                        mobile,
-                        name,
-                        dob,
-                        relation,
-                        notes
-                    };
-                    savedCustomer = customers[index];
-                    showToast(`Updated details for ${name}`, 'success');
-                }
-            } else {
-                // Create new customer
-                savedCustomer = {
-                    id: 'CUST-' + Date.now().toString().slice(-5),
-                    mobile,
-                    name,
-                    dob,
-                    relation,
-                    notes
-                };
-                customers.unshift(savedCustomer);
-                document.getElementById('customerIdInput').value = savedCustomer.id;
-                showToast(`Saved ${name}! Now choose an action in Step 2.`, 'success');
-            }
-
-            activeCustomer = savedCustomer;
-            saveToStorage();
-
-            // Refresh existing list UI & activate Column 2
-            document.getElementById('mobileInput').dispatchEvent(new Event('input'));
-            selectExistingCustomer(savedCustomer.id);
-        }
-
-        // =========================================================================
-        // INITIALIZATION
-        // =========================================================================
-        document.addEventListener('DOMContentLoaded', () => {
-            loadFromStorage();
-            updateSyncStatusUI();
-            lucide.createIcons();
-
-            // Event Listeners for Column 1
-            const mobileInput = document.getElementById('mobileInput');
-            mobileInput.addEventListener('input', handleMobileInput);
-
-            const customerForm = document.getElementById('customerForm');
-            customerForm.addEventListener('submit', handleSaveCustomer);
-
-            // Global Uppercase auto-conversion for all text inputs/textareas (except URL/date/number/tel)
-            document.addEventListener('input', (e) => {
-                const target = e.target;
-                if (
-                    target &&
-                    (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') &&
-                    target.id !== 'appsScriptUrlInput' &&
-                    target.id !== 'mobileInput' &&
-                    !['date', 'number', 'tel', 'url', 'hidden'].includes(target.type)
-                ) {
-                    const start = target.selectionStart;
-                    const end = target.selectionEnd;
-                    target.value = target.value.toUpperCase();
-                    if (typeof start === 'number' && typeof end === 'number') {
-                        target.setSelectionRange(start, end);
-                    }
-                }
-            });
-
-            // Auto-pull latest data from Google Sheet7 if connected
-            if (appsScriptUrl) {
-                syncFromGoogleSheet(false);
-            }
+            <span>Select &rarr;</span>
+          `;
+          div.addEventListener("click", () => {
+            document.querySelectorAll(".member-item").forEach((el) => el.classList.remove("selected"));
+            div.classList.add("selected");
+            openCustomerFormForExisting(m);
+            setActiveCustomer(m);
+            showMsg(customerStatusMsg, `Selected ${m.name}. Choose an action in Column 2.`);
+          });
+          memberList.appendChild(div);
         });
+      } else {
+        existingMembersBox.style.display = "none";
+        openCustomerFormForNew(cleaned);
+      }
+    });
 
-        function loadFromStorage() {
-            const storedCustomers = localStorage.getItem(STORAGE_KEYS.CUSTOMERS);
-            const storedTxns = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
-            appsScriptUrl = localStorage.getItem(STORAGE_KEYS.SCRIPT_URL) || '';
+    addNewOnSameNumberBtn.addEventListener("click", () => {
+      document.querySelectorAll(".member-item").forEach((el) => el.classList.remove("selected"));
+      setActiveCustomer(null);
+      openCustomerFormForNew(mobileInput.value);
+    });
 
-            if (storedCustomers) {
-                customers = JSON.parse(storedCustomers);
-            } else {
-                customers = [...DEFAULT_CUSTOMERS];
-                localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
-            }
+    // Save Customer Form
+    customerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mobile = mobileInput.value.trim();
+      const name = customerNameInput.value.trim().toUpperCase();
+      const dob = dobInput.value;
+      const remarks = remarksInput.value.trim().toUpperCase();
 
-            if (storedTxns) {
-                transactions = JSON.parse(storedTxns);
-            } else {
-                transactions = [...DEFAULT_TRANSACTIONS];
-                localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
-            }
+      if (!/^[6-9]\d{9}$/.test(mobile)) {
+        showMsg(customerStatusMsg, "Please enter a valid 10-digit mobile number.", true);
+        return;
+      }
+      if (!name) {
+        showMsg(customerStatusMsg, "Customer name is required.", true);
+        return;
+      }
+
+      if (editingExistingCustomer && selectedCustomer) {
+        selectedCustomer.name = name;
+        selectedCustomer.dob = dob;
+        selectedCustomer.remarks = remarks;
+        saveLocalData();
+        setActiveCustomer(selectedCustomer);
+        showMsg(customerStatusMsg, `Updated ${name} and activated actions.`);
+        return;
+      }
+
+      const newCust = {
+        customerId: generateCustomerId(),
+        mobile,
+        name,
+        dob,
+        remarks,
+        createdAt: new Date().toISOString()
+      };
+
+      customers.push(newCust);
+      saveLocalData();
+      setActiveCustomer(newCust);
+      showMsg(customerStatusMsg, `Saved ${name} (${newCust.customerId}). Actions are now active.`);
+
+      await sendToSheet7({
+        recordType: "CUSTOMER",
+        customerId: newCust.customerId,
+        mobile: newCust.mobile,
+        name: newCust.name,
+        dob: newCust.dob,
+        date: new Date().toISOString().split("T")[0],
+        remarks: newCust.remarks
+      });
+    });
+
+    // Column 2 Action Buttons
+    actionButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!selectedCustomer) return;
+
+        actionButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        selectedAction = btn.dataset.action;
+        const labelMap = {
+          SALES: "Sales Entry Form",
+          PURCHASE: "Purchase Entry Form",
+          CASH_PAYMENT: "Cash Payment Form",
+          RECEIPT: "Receipt Entry Form"
+        };
+
+        txnFormTitle.textContent = labelMap[selectedAction] || "Transaction Form";
+        txnCustomerBadge.textContent = `Customer: ${selectedCustomer.name} (${selectedCustomer.mobile})`;
+
+        if (selectedAction === "CASH_PAYMENT") {
+          txnModeInput.value = "CASH";
         }
 
-        function saveToStorage() {
-            localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
-            localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
-        }
-
-        // =========================================================================
-        // GOOGLE SHEETS SYNC (POST BACKUP & GET FETCH)
-        // =========================================================================
-        function updateSyncStatusUI(state = null) {
-            const badge = document.getElementById('syncStatusBadge');
-            const dot = document.getElementById('syncStatusDot');
-            const text = document.getElementById('syncStatusText');
-            const manualBtn = document.getElementById('manualSyncBtn');
-
-            if (!appsScriptUrl) {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
-                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-                text.textContent = 'Sheet7: Not Connected';
-                manualBtn.classList.add('hidden');
-                return;
-            }
-
-            manualBtn.classList.remove('hidden');
-
-            if (state === 'syncing') {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer bg-indigo-50 text-indigo-700 border-indigo-200';
-                dot.className = 'w-2 h-2 rounded-full bg-indigo-600 animate-ping';
-                text.textContent = 'Syncing Sheet7...';
-            } else if (state === 'error') {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer bg-rose-50 text-rose-700 border-rose-200';
-                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-                text.textContent = 'Sheet7: Sync Error';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition cursor-pointer bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-                text.textContent = 'Sheet7: Connected';
-            }
-        }
-
-        async function backupRecordToGoogleSheet(recordType, recordData) {
-            if (!appsScriptUrl) {
-                showToast('Saved locally. Click "Sheet Setup" to connect Google Sheet7 backup.', 'info');
-                return;
-            }
-
-            updateSyncStatusUI('syncing');
-
-            try {
-                // Using text/plain avoids CORS preflight issues with Google Apps Script Web Apps
-                await fetch(appsScriptUrl, {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    headers: {
-                        'Content-Type': 'text/plain;charset=utf-8'
-                    },
-                    body: JSON.stringify({
-                        spreadsheetId: GOOGLE_SHEET_CONFIG.SPREADSHEET_ID,
-                        sheetName: GOOGLE_SHEET_CONFIG.SHEET_NAME,
-                        recordType: recordType,
-                        data: recordData
-                    })
-                });
-
-                updateSyncStatusUI('connected');
-                showToast(`Backed up to Google Sheet (${GOOGLE_SHEET_CONFIG.SHEET_NAME})!`, 'success');
-            } catch (err) {
-                console.error('Google Sheet Backup Error:', err);
-                updateSyncStatusUI('error');
-                showToast('Saved locally, but Google Sheet backup failed. Check Web App URL.', 'error');
-            }
-        }
-
-        async function syncFromGoogleSheet(showNotification = true) {
-            if (!appsScriptUrl) {
-                openSheetSettingsModal();
-                return;
-            }
-
-            updateSyncStatusUI('syncing');
-            try {
-                const res = await fetch(appsScriptUrl);
-                const result = await res.json();
-
-                if (result && result.status === 'success') {
-                    if (Array.isArray(result.customers) && result.customers.length > 0) {
-                        // Merge Sheet customers with local customers by ID
-                        const mergedCustMap = new Map();
-                        customers.forEach(c => mergedCustMap.set(c.id, c));
-                        result.customers.forEach(c => mergedCustMap.set(c.id, c));
-                        customers = Array.from(mergedCustMap.values());
-                    }
-
-                    if (Array.isArray(result.transactions) && result.transactions.length > 0) {
-                        const mergedTxnMap = new Map();
-                        transactions.forEach(t => mergedTxnMap.set(t.id, t));
-                        result.transactions.forEach(t => mergedTxnMap.set(t.id, t));
-                        transactions = Array.from(mergedTxnMap.values());
-                    }
-
-                    saveToStorage();
-                    document.getElementById('mobileInput').dispatchEvent(new Event('input'));
-                    if (activeCustomer) {
-                        renderCustomerLedger();
-                    }
-                    updateSyncStatusUI('connected');
-                    if (showNotification) {
-                        showToast('Synced latest records from Google Sheet7!', 'success');
-                    }
-                } else {
-                    throw new Error(result?.message || 'Invalid response');
-                }
-            } catch (err) {
-                console.warn('Sync pull info:', err);
-                updateSyncStatusUI('connected');
-                if (showNotification) {
-                    showToast('Connected to Sheet7 (Ensure Apps Script is deployed as "Anyone" for 2-way read).', 'info');
-                }
-            }
-        }
-
-        function openSheetSettingsModal() {
-            document.getElementById('appsScriptUrlInput').value = appsScriptUrl;
-            document.getElementById('sheetSettingsModal').classList.remove('hidden');
-            lucide.createIcons();
-        }
-
-        function closeSheetSettingsModal() {
-            document.getElementById('sheetSettingsModal').classList.add('hidden');
-        }
-
-        function saveAppsScriptUrl() {
-            const inputVal = document.getElementById('appsScriptUrlInput').value.trim();
-            if (!inputVal || !inputVal.startsWith('https://script.google.com/')) {
-                showToast('Please enter a valid Google Apps Script Web App URL (https://script.google.com/...)', 'error');
-                return;
-            }
-            appsScriptUrl = inputVal;
-            localStorage.setItem(STORAGE_KEYS.SCRIPT_URL, appsScriptUrl);
-            updateSyncStatusUI('connected');
-            closeSheetSettingsModal();
-            showToast('Google Sheet7 URL saved! Testing connection...', 'success');
-            syncFromGoogleSheet(true);
-        }
-
-        function disconnectAppsScriptUrl() {
-            appsScriptUrl = '';
-            localStorage.removeItem(STORAGE_KEYS.SCRIPT_URL);
-            document.getElementById('appsScriptUrlInput').value = '';
-            updateSyncStatusUI();
-            closeSheetSettingsModal();
-            showToast('Disconnected Google Sheet backup URL.', 'info');
-        }
-
-        function copyAppsScriptCode() {
-            const codeText = document.getElementById('appsScriptCodeBlock').innerText;
-            const tempTextarea = document.createElement('textarea');
-            tempTextarea.value = codeText;
-            document.body.appendChild(tempTextarea);
-            tempTextarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempTextarea);
-
-            const btnText = document.getElementById('copyCodeBtnText');
-            btnText.textContent = 'Copied!';
-            showToast('Apps Script code copied to clipboard!', 'success');
-            setTimeout(() => {
-                btnText.textContent = 'Copy Script Code';
-            }, 2500);
-        }
-
-        // =========================================================================
-        // COLUMN 1: MOBILE LOOKUP & MULTI-CUSTOMER LOGIC
-        // =========================================================================
-        function activateColumn2(customer) {
-            const col2 = document.getElementById('col2');
-            const header = document.getElementById('col2Header');
-            const stepBadge = document.getElementById('col2StepBadge');
-            const lockIcon = document.getElementById('col2LockIcon');
-
-            col2.classList.remove('border-slate-200');
-            col2.classList.add('border-2', 'border-emerald-500');
-
-            header.className = 'px-5 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between transition-colors';
-            stepBadge.className = 'w-7 h-7 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center';
-            lockIcon.setAttribute('data-lucide', 'unlock');
-
-            document.getElementById('col2LockedOverlay').classList.add('hidden');
-        function handleMobileInput(e) {
-            // Strictly allow digits only and enforce max 10 digits
-            const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
-            if (e.target.value !== digitsOnly) {
-                e.target.value = digitsOnly;
-            }
-            const rawVal = digitsOnly;
-            const clearBtn = document.getElementById('clearMobileBtn');
-            
-            if (rawVal.length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearBtn.classList.add('hidden');
-            }
-        function handleSaveCustomer(e) {
-            e.preventDefault();
-
-            const mobile = document.getElementById('mobileInput').value.replace(/\D/g, '');
-            const existingId = document.getElementById('customerIdInput').value.trim();
-            const name = document.getElementById('customerNameInput').value.trim().toUpperCase();
-            const dob = document.getElementById('customerDobInput').value;
-            const relation = document.getElementById('customerRelationInput').value;
-            const notes = document.getElementById('customerNotesInput').value.trim().toUpperCase();
-
-            if (mobile.length !== 10) {
-                showToast('Please enter a valid 10-digit mobile number.', 'error');
-                document.getElementById('mobileInput').focus();
-                return;
-            }
-            if (!name) {
-                showToast('Please enter the customer name.', 'error');
-                document.getElementById('customerNameInput').focus();
-                return;
-            }
-
-            let savedCustomer;
-
-            if (existingId) {
-                // Update existing customer
-                const index = customers.findIndex(c => c.id === existingId);
-                if (index !== -1) {
-                    customers[index] = {
-                        ...customers[index],
-                        mobile,
-                        name,
-                        dob,
-                        relation,
-                        notes
-                    };
-                    savedCustomer = customers[index];
-                    showToast(`Updated details for ${name}`, 'success');
-                }
-            } else {
-                // Create new customer
-                savedCustomer = {
-                    id: 'CUST-' + Date.now().toString().slice(-5),
-                    mobile,
-                    name,
-                    dob,
-                    relation,
-                    notes
-                };
-                customers.unshift(savedCustomer);
-                document.getElementById('customerIdInput').value = savedCustomer.id;
-                showToast(`Saved ${name}! Now choose an action in Step 2.`, 'success');
-            }
-
-            activeCustomer = savedCustomer;
-            saveToStorage();
-
-            // Backup Customer record directly to Google Sheet7
-            backupRecordToGoogleSheet('CUSTOMER', savedCustomer);
-
-            // Refresh existing list UI & activate Column 2
-            document.getElementById('mobileInput').dispatchEvent(new Event('input'));
-            selectExistingCustomer(savedCustomer.id);
-        }
-
-            lucide.createIcons();
-        }
-
-        function deactivateColumn2And3() {
-            activeCustomer = null;
-            currentAction = null;
-
-            // Reset Column 2
-            const col2 = document.getElementById('col2');
-            col2.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full overflow-hidden relative step-transition';
-            document.getElementById('col2Header').className = 'px-5 py-4 bg-slate-100 text-slate-500 border-b border-slate-200 flex items-center justify-between shrink-0 transition-colors';
-            document.getElementById('col2StepBadge').className = 'w-7 h-7 rounded-full bg-slate-300 text-white font-bold text-sm flex items-center justify-center';
-            document.getElementById('col2LockIcon').setAttribute('data-lucide', 'lock');
-            document.getElementById('col2LockedOverlay').classList.remove('hidden');
-            document.getElementById('col2ActiveContent').classList.add('hidden');
-
-            // Reset Action Button Highlights
-            document.querySelectorAll('.action-btn').forEach(btn => {
-                btn.classList.remove('ring-2', 'ring-offset-1', 'border-blue-600', 'bg-blue-50', 'border-purple-600', 'bg-purple-50', 'border-rose-600', 'bg-rose-50', 'border-emerald-600', 'bg-emerald-50');
-                btn.classList.add('border-slate-200');
-            });
-
-            // Reset Column 3
-            const col3 = document.getElementById('col3');
-            col3.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full overflow-hidden step-transition';
-            document.getElementById('col3Header').className = 'px-5 py-4 bg-slate-100 text-slate-500 border-b border-slate-200 flex items-center justify-between shrink-0 transition-colors';
-            document.getElementById('col3StepBadge').className = 'w-7 h-7 rounded-full bg-slate-300 text-white font-bold text-sm flex items-center justify-center';
-            document.getElementById('col3Title').textContent = 'Transaction Form';
-            document.getElementById('col3Subtitle').textContent = 'തിരഞ്ഞെടുത്ത ആക്ഷൻ ഫോം';
-            document.getElementById('col3LockIcon').setAttribute('data-lucide', 'lock');
-            document.getElementById('col3EmptyState').classList.remove('hidden');
-            document.getElementById('col3ActiveContent').classList.add('hidden');
-
-            lucide.createIcons();
-        }
-
-        // =========================================================================
-        // COLUMN 3: DYNAMIC ACTION FORMS & TRANSACTION SAVING
-        // =========================================================================
-        function selectAction(actionType, scrollOnMobile = true) {
-            if (!activeCustomer) {
-                showToast('Please select or save a customer in Step 1 first.', 'error');
-                return;
-            }
-
-            currentAction = actionType;
-
-            // Highlight selected button in Column 2
-            const styleMap = {
-                sales: ['border-blue-600', 'bg-blue-50/90', 'ring-2', 'ring-blue-500/30'],
-                purchase: ['border-purple-600', 'bg-purple-50/90', 'ring-2', 'ring-purple-500/30'],
-                payment: ['border-rose-600', 'bg-rose-50/90', 'ring-2', 'ring-rose-500/30'],
-                receipt: ['border-emerald-600', 'bg-emerald-50/90', 'ring-2', 'ring-emerald-500/30']
-            };
-
-            document.querySelectorAll('.action-btn').forEach(btn => {
-                btn.className = 'action-btn group w-full p-4 rounded-xl border-2 border-slate-200 hover:bg-slate-50 text-left flex items-center justify-between transition cursor-pointer';
-                if (btn.dataset.action === actionType) {
-                    btn.classList.remove('border-slate-200');
-                    btn.classList.add(...styleMap[actionType]);
-                }
-            });
-
-            // Activate Column 3 Header
-            const headerColors = {
-                sales: 'from-blue-600 to-indigo-600',
-                purchase: 'from-purple-600 to-fuchsia-600',
-                payment: 'from-rose-600 to-pink-600',
-                receipt: 'from-emerald-600 to-teal-600'
-            };
-            const borderColors = {
-                sales: 'border-blue-500',
-                purchase: 'border-purple-500',
-                payment: 'border-rose-500',
-                receipt: 'border-emerald-500'
-            };
-            const titles = {
-                sales: { en: 'New Sales Entry', ml: 'സെയിൽസ് വിവരങ്ങൾ രേഖപ്പെടുത്തുക' },
-                purchase: { en: 'New Purchase Entry', ml: 'പർച്ചേസ് വിവരങ്ങൾ രേഖപ്പെടുത്തുക' },
-                payment: { en: 'Cash Payment Entry', ml: 'ക്യാഷ് പേയ്മെന്റ് രേഖപ്പെടുത്തുക' },
-                receipt: { en: 'Payment Receipt Entry', ml: 'റെസീപ്റ്റ് വിവരങ്ങൾ രേഖപ്പെടുത്തുക' }
-            };
-
-            const col3 = document.getElementById('col3');
-            col3.className = `bg-white rounded-2xl border-2 ${borderColors[actionType]} shadow-sm flex flex-col h-full overflow-hidden step-transition`;
-
-            const col3Header = document.getElementById('col3Header');
-            col3Header.className = `px-5 py-4 bg-gradient-to-r ${headerColors[actionType]} text-white flex items-center justify-between shrink-0 transition-colors`;
-            document.getElementById('col3StepBadge').className = 'w-7 h-7 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center';
-            document.getElementById('col3Title').textContent = titles[actionType].en;
-            document.getElementById('col3Subtitle').textContent = titles[actionType].ml;
-            document.getElementById('col3LockIcon').setAttribute('data-lucide', 'file-check-2');
-
-            document.getElementById('col3EmptyState').classList.add('hidden');
-            document.getElementById('col3ActiveContent').classList.remove('hidden');
-
-            renderActionForm(actionType);
-            renderCustomerLedger();
-            lucide.createIcons();
-
-            // Smooth horizontal scroll to Column 3 if viewport is narrow
-            if (scrollOnMobile) {
-                col3.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' });
-            }
-        }
-
-        function renderActionForm(type) {
-            const container = document.getElementById('dynamicFormContainer');
-            const today = new Date().toISOString().split('T')[0];
-            const autoVoucher = 'RCP-' + Math.floor(1000 + Math.random() * 9000);
-
-            // Customer Linked Banner inside Form
-            const linkedCustomerBanner = `
-                <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <i data-lucide="user-check" class="w-4 h-4 text-indigo-600 shrink-0"></i>
-                        <span class="text-slate-500">Billing To:</span>
-                        <span class="font-bold text-slate-900 truncate">${escapeHtml(activeCustomer.name)}</span>
-                    </div>
-                    <span class="font-mono text-[11px] text-slate-500 shrink-0">${escapeHtml(activeCustomer.mobile)}</span>
-                </div>
-            `;
-
-            if (type === 'sales') {
-                container.innerHTML = `
-                    ${linkedCustomerBanner}
-                    <form onsubmit="submitTransaction(event, 'sales')" class="space-y-3.5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Sales Date <span class="text-slate-400">(തീയതി)</span></label>
-                                <input type="date" name="date" value="${today}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Payment Status</label>
-                                <select name="status" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                    <option value="Paid">Paid (പണം ലഭിച്ചു)</option>
-                                    <option value="Pending / Credit">Pending / Credit (ബാക്കി)</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Item / Service Description <span class="text-rose-500">*</span></label>
-                            <input type="text" name="title" required placeholder="e.g., Application Fee, Books, Consultation..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Quantity <span class="text-slate-400">(എണ്ണം)</span></label>
-                                <input type="number" name="qty" value="1" min="1" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Total Amount (₹) <span class="text-rose-500">*</span></label>
-                                <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Remarks / Notes</label>
-                            <input type="text" name="notes" placeholder="Optional sales note..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
-
-                        <button type="submit" class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-200 flex items-center justify-center gap-2 transition cursor-pointer">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span>Save Sales for ${escapeHtml(activeCustomer.name)}</span>
-                        </button>
-                    </form>
-                `;
-            } else if (type === 'purchase') {
-                container.innerHTML = `
-                    ${linkedCustomerBanner}
-                    <form onsubmit="submitTransaction(event, 'purchase')" class="space-y-3.5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Purchase Date <span class="text-slate-400">(തീയതി)</span></label>
-                                <input type="date" name="date" value="${today}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Bill / Ref No.</label>
-                                <input type="text" name="refNo" placeholder="e.g., INV-204" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Item / Material Purchased <span class="text-rose-500">*</span></label>
-                            <input type="text" name="title" required placeholder="e.g., Old Books Return, Raw Material..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Purchase Amount (₹) <span class="text-rose-500">*</span></label>
-                            <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
-                            <input type="text" name="notes" placeholder="Optional purchase notes..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
-                        </div>
-
-                        <button type="submit" class="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-purple-200 flex items-center justify-center gap-2 transition cursor-pointer">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span>Save Purchase for ${escapeHtml(activeCustomer.name)}</span>
-                        </button>
-                    </form>
-                `;
-            } else if (type === 'payment') {
-                container.innerHTML = `
-                    ${linkedCustomerBanner}
-                    <form onsubmit="submitTransaction(event, 'payment')" class="space-y-3.5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Payment Date <span class="text-slate-400">(തീയതി)</span></label>
-                                <input type="date" name="date" value="${today}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Payment Mode</label>
-                                <select name="mode" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                                    <option value="Cash">Cash (ക്യാഷ്)</option>
-                                    <option value="UPI / GPay">UPI / GPay</option>
-                                    <option value="Bank Transfer">Bank Transfer</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Amount Paid (₹) <span class="text-rose-500">*</span></label>
-                            <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Purpose / Particulars <span class="text-rose-500">*</span></label>
-                            <input type="text" name="title" required placeholder="e.g., Refund, Payout, Expense settlement..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Remarks</label>
-                            <input type="text" name="notes" placeholder="Optional payment details..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none">
-                        </div>
-
-                        <button type="submit" class="w-full py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-rose-200 flex items-center justify-center gap-2 transition cursor-pointer">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span>Save Cash Payment for ${escapeHtml(activeCustomer.name)}</span>
-                        </button>
-                    </form>
-                `;
-            } else if (type === 'receipt') {
-                container.innerHTML = `
-                    ${linkedCustomerBanner}
-                    <form onsubmit="submitTransaction(event, 'receipt')" class="space-y-3.5">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Receipt Date <span class="text-slate-400">(തീയതി)</span></label>
-                                <input type="date" name="date" value="${today}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Voucher No.</label>
-                                <input type="text" name="voucherNo" value="${autoVoucher}" required class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-semibold text-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Amount Received (₹) <span class="text-rose-500">*</span></label>
-                                <input type="number" name="amount" step="0.01" min="0" required placeholder="0.00" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-medium text-slate-700 mb-1">Received Mode</label>
-                                <select name="mode" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                                    <option value="Cash">Cash (ക്യാഷ്)</option>
-                                    <option value="UPI / GPay">UPI / GPay</option>
-                                    <option value="Card">Card</option>
-                                    <option value="Bank Transfer">Bank Transfer</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Remarks / Against Bill</label>
-                            <input type="text" name="notes" placeholder="e.g., Advance fee, Balance cleared..." class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        </div>
-
-                        <button type="submit" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-md shadow-emerald-200 flex items-center justify-center gap-2 transition cursor-pointer">
-                            <i data-lucide="save" class="w-4 h-4"></i>
-                            <span>Save Receipt for ${escapeHtml(activeCustomer.name)}</span>
-                        </button>
-                    </form>
-                `;
-            }
-        }
-
-        function submitTransaction(e, type) {
-            e.preventDefault();
-            if (!activeCustomer) return;
-
-            const formData = new FormData(e.target);
-            const date = formData.get('date');
-            const amount = parseFloat(formData.get('amount')) || 0;
-            const notes = (formData.get('notes') || '').trim().toUpperCase();
-
-            let title = '';
-            let meta = '';
-
-            if (type === 'sales') {
-                title = formData.get('title').trim().toUpperCase();
-                const qty = formData.get('qty');
-                const status = formData.get('status');
-                meta = `Qty: ${qty} • ${status}`;
-            } else if (type === 'purchase') {
-                title = formData.get('title').trim().toUpperCase();
-                const refNo = (formData.get('refNo') || '').trim().toUpperCase();
-                meta = refNo ? `Ref: ${refNo}` : 'Direct Purchase';
-            } else if (type === 'payment') {
-                title = formData.get('title').trim().toUpperCase();
-                const mode = formData.get('mode');
-                meta = `Mode: ${mode}`;
-            } else if (type === 'receipt') {
-                const voucherNo = formData.get('voucherNo').trim().toUpperCase();
-                const mode = formData.get('mode');
-                title = `RECEIPT (${voucherNo})`;
-                meta = `Mode: ${mode}`;
-            }
-
-            const newTransaction = {
-                id: 'TXN-' + Date.now().toString().slice(-6),
-                customerId: activeCustomer.id,
-                customerName: activeCustomer.name,
-                mobile: activeCustomer.mobile,
-                type,
-                date,
-                title,
-                amount,
-                meta,
-                notes
-            };
-
-            transactions.unshift(newTransaction);
-            saveToStorage();
-
-            // Backup Transaction directly to Google Sheet7
-            backupRecordToGoogleSheet('TRANSACTION', newTransaction);
-
-            // Re-render form (clears inputs & generates new voucher no) + update Ledger
-            renderActionForm(type);
-            renderCustomerLedger();
-            lucide.createIcons();
-
-            const typeLabels = {
-                sales: 'Sales',
-                purchase: 'Purchase',
-                payment: 'Cash Payment',
-                receipt: 'Receipt'
-            };
-            showToast(`${typeLabels[type]} (₹${amount.toLocaleString('en-IN')}) saved to ${activeCustomer.name}!`, 'success');
-        }
-
-        function renderCustomerLedger() {
-            if (!activeCustomer) return;
-
-            document.getElementById('ledgerCustomerName').textContent = activeCustomer.name;
-            const customerTxns = transactions.filter(t => t.customerId === activeCustomer.id);
-            document.getElementById('ledgerCountBadge').textContent = `${customerTxns.length} record${customerTxns.length === 1 ? '' : 's'}`;
-
-            const listEl = document.getElementById('customerLedgerList');
-
-            if (customerTxns.length === 0) {
-                listEl.innerHTML = `
-                    <div class="text-center py-6 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
-                        No transactions recorded yet for <strong class="text-slate-600">${escapeHtml(activeCustomer.name)}</strong>.
-                    </div>
-                `;
-                return;
-            }
-
-            const badgeStyles = {
-                sales: { label: 'SALES', bg: 'bg-blue-100 text-blue-700', amtColor: 'text-blue-700' },
-                purchase: { label: 'PURCHASE', bg: 'bg-purple-100 text-purple-700', amtColor: 'text-purple-700' },
-                payment: { label: 'PAYMENT', bg: 'bg-rose-100 text-rose-700', amtColor: 'text-rose-700' },
-                receipt: { label: 'RECEIPT', bg: 'bg-emerald-100 text-emerald-700', amtColor: 'text-emerald-700' }
-            };
-
-            listEl.innerHTML = customerTxns.map(txn => {
-                const st = badgeStyles[txn.type] || badgeStyles.sales;
-                return `
-                    <div class="p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 flex items-center justify-between gap-3 transition">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2 mb-0.5">
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${st.bg}">${st.label}</span>
-                                <span class="text-[11px] text-slate-400">${txn.date}</span>
-                            </div>
-                            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(txn.title)}</p>
-                            <p class="text-[11px] text-slate-500 truncate">${escapeHtml(txn.meta)}${txn.notes ? ' • ' + escapeHtml(txn.notes) : ''}</p>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="text-sm font-bold ${st.amtColor}">₹${Number(txn.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                            <div class="text-[10px] font-mono text-slate-400">${txn.id}</div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // =========================================================================
-        // MODAL & TOAST HELPERS
-        // =========================================================================
-        function openResetModal() {
-            document.getElementById('resetModal').classList.remove('hidden');
-        }
-
-        function closeResetModal() {
-            document.getElementById('resetModal').classList.add('hidden');
-        }
-
-        function confirmResetDemoData() {
-            customers = [...DEFAULT_CUSTOMERS];
-            transactions = [...DEFAULT_TRANSACTIONS];
-            saveToStorage();
-            clearMobileSearch();
-            closeResetModal();
-            showToast('Demo data has been restored!', 'info');
-        }
-
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-
-            const styles = {
-                success: 'bg-slate-900 text-white border-emerald-500',
-                error: 'bg-rose-600 text-white border-rose-400',
-                info: 'bg-indigo-600 text-white border-indigo-400'
-            };
-
-            const icons = {
-                success: 'check-circle-2',
-                error: 'alert-circle',
-                info: 'info'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-l-4 text-xs font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.success}`;
-            toast.innerHTML = `
-                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
-                <span>${escapeHtml(message)}</span>
-            `;
-
-            container.appendChild(toast);
-            lucide.createIcons();
-
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
-            setTimeout(() => {
-                toast.classList.add('translate-y-2', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
-        }
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-    </script>
+        txnAmountInput.value = "";
+        txnDescInput.value = "";
+        txnStatusMsg.className = "status-msg";
+        emptyActionPrompt.style.display = "none";
+        transactionForm.style.display = "block";
+        txnAmountInput.focus();
+      });
+    });
+
+    // Column 3 Transaction Form Submit
+    transactionForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedCustomer || !selectedAction) {
+        showMsg(txnStatusMsg, "Please select a customer and an action first.", true);
+        return;
+      }
+
+      const amount = parseFloat(txnAmountInput.value);
+      if (isNaN(amount) || amount <= 0) {
+        showMsg(txnStatusMsg, "Enter a valid positive amount.", true);
+        return;
+      }
+
+      const txn = {
+        transactionId: generateTxnId(selectedAction),
+        customerId: selectedCustomer.customerId,
+        mobile: selectedCustomer.mobile,
+        customerName: selectedCustomer.name,
+        dob: selectedCustomer.dob || "-",
+        actionType: selectedAction,
+        date: txnDateInput.value,
+        amount: amount,
+        paymentMode: txnModeInput.value,
+        description: txnDescInput.value.trim().toUpperCase()
+      };
+
+      transactions.push(txn);
+      saveLocalData();
+      renderCustomerLedger();
+
+      showMsg(txnStatusMsg, `Saved ${txn.actionType} (${txn.transactionId}) under ${selectedCustomer.name}.`);
+
+      txnAmountInput.value = "";
+      txnDescInput.value = "";
+
+      await sendToSheet7({
+        recordType: "TRANSACTION",
+        customerId: txn.customerId,
+        mobile: txn.mobile,
+        customerName: txn.customerName,
+        dob: txn.dob,
+        transactionId: txn.transactionId,
+        actionType: txn.actionType,
+        date: txn.date,
+        amount: txn.amount,
+        paymentMode: txn.paymentMode,
+        description: txn.description
+      });
+    });
+
+    // Sheet Setup Modal Controls
+    document.getElementById("openSetupBtn").addEventListener("click", () => {
+      webAppUrlInput.value = webAppUrl;
+      setupModal.classList.add("open");
+    });
+
+    document.getElementById("closeSetupBtn").addEventListener("click", () => {
+      setupModal.classList.remove("open");
+    });
+
+    document.getElementById("resetDefaultUrlBtn").addEventListener("click", () => {
+      webAppUrl = DEFAULT_WEB_APP_URL;
+      webAppUrlInput.value = DEFAULT_WEB_APP_URL;
+      localStorage.setItem(STORAGE_KEY_URL, DEFAULT_WEB_APP_URL);
+      setSyncBadge("Default URL Set", "ok");
+    });
+
+    document.getElementById("saveUrlBtn").addEventListener("click", async () => {
+      const val = webAppUrlInput.value.trim();
+      if (!val) return;
+      webAppUrl = val;
+      localStorage.setItem(STORAGE_KEY_URL, webAppUrl);
+      setupModal.classList.remove("open");
+      await sendToSheet7({ action: "PING" });
+    });
+
+    document.getElementById("testSyncBtn").addEventListener("click", async () => {
+      await sendToSheet7({ action: "PING" });
+    });
+  </script>
 </body>
 </html>
